@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Conditions Générales de Vente – CETH</title>
+  <meta name="description" content="Conditions Générales de Vente de CETH – consultation et téléchargement.">
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --surface: #ffffff;
+      --text: #1d2330;
+      --muted: #5b6475;
+      --accent: #1f4e8c;
+      --accent-hover: #173c6c;
+      --border: #dde1e8;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #14171c;
+        --surface: #1d2129;
+        --text: #e8eaee;
+        --muted: #9aa3b2;
+        --accent: #5b8fd6;
+        --accent-hover: #7aa6e3;
+        --border: #2e3440;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .bar {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    h1 { font-size: 1.1rem; margin: 0; flex: 1 1 auto; }
+    .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button, .btn {
+      font: inherit;
+      font-size: .9rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 12px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover { border-color: var(--accent); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .zoom-label { min-width: 48px; text-align: center; color: var(--muted); font-size: .9rem; }
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    #viewer { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+    #viewer canvas {
+      max-width: 100%;
+      height: auto;
+      background: #fff;
+      box-shadow: 0 1px 4px rgba(0,0,0,.15);
+      border-radius: 2px;
+    }
+    .status { color: var(--muted); text-align: center; padding: 40px 0; }
+    footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 24px 16px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <h1>Conditions Générales de Vente</h1>
+      <div class="controls">
+        <button id="zoomOut" aria-label="Dézoomer">−</button>
+        <span class="zoom-label" id="zoomLabel">100%</span>
+        <button id="zoomIn" aria-label="Zoomer">+</button>
+        <a class="btn btn-primary" id="download" href="cgv.pdf" download="CGV-CETH.pdf">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 21h14"/></svg>
+          Télécharger le PDF
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div id="viewer"><p class="status" id="status">Chargement du document…</p></div>
+  </main>
+
+  <footer>© CETH – Conditions Générales de Vente</footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    const PDF_URL = 'cgv.pdf';
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const viewer = document.getElementById('viewer');
+    const zoomLabel = document.getElementById('zoomLabel');
+    let pdfDoc = null;
+    let zoom = 1;
+
+    async function render() {
+      const containerWidth = Math.min(viewer.clientWidth, 920);
+      const dpr = window.devicePixelRatio || 1;
+      const frag = document.createDocumentFragment();
+
+      for (let n = 1; n <= pdfDoc.numPages; n++) {
+        const page = await pdfDoc.getPage(n);
+        const base = page.getViewport({ scale: 1 });
+        const scale = (containerWidth / base.width) * zoom;
+        const vp = page.getViewport({ scale: scale * dpr });
+
+        const canvas = document.createElement('canvas');
+        canvas.width = vp.width;
+        canvas.height = vp.height;
+        canvas.style.width = (vp.width / dpr) + 'px';
+        canvas.setAttribute('aria-label', 'Page ' + n);
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+        frag.appendChild(canvas);
+      }
+      viewer.replaceChildren(frag);
+      zoomLabel.textContent = Math.round(zoom * 100) + '%';
+    }
+
+    function setZoom(z) {
+      zoom = Math.min(3, Math.max(0.5, z));
+      render();
+    }
+    document.getElementById('zoomIn').onclick = () => setZoom(zoom + 0.25);
+    document.getElementById('zoomOut').onclick = () => setZoom(zoom - 0.25);
+
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => pdfDoc && render(), 250);
+    });
+
+    pdfjsLib.getDocument(PDF_URL).promise
+      .then(doc => { pdfDoc = doc; return render(); })
+      .catch(err => {
+        console.error(err);
+        document.getElementById('status').innerHTML =
+          'Impossible d’afficher le document. <a href="' + PDF_URL + '">Ouvrir le PDF</a>';
+      });
+  </script>
+</body>
+</html>
